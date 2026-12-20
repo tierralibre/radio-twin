@@ -1,0 +1,8 @@
+{
+  "name": "radio-twin",
+  "description": "Skills for working on the Radio Twin: running Baofeng DM-32UV firmware on an instruction-level twin, verifying changes with gates and planted defects, extending the models, adding firmware features the RadioFoundry way, the rules for a real radio, and the web build.",
+  "version": "0.1.0",
+  "author": { "name": "The Radio Twin Authors" },
+  "homepage": "https://github.com/tierralibre/radio-twin",
+  "license": "MIT"
+}

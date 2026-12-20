@@ -1,0 +1,6 @@
+-Isrc/cpu
+-Isrc/soc
+-Isrc/chips
+-Isrc/board
+-Isrc/host
+-std=c99

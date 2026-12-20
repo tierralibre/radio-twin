@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 The Radio Twin Authors -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radio Twin: a DM-32UV in your browser</title>
+<meta name="description" content="A Baofeng DM-32UV handheld radio simulated in the browser. The page runs the unchanged firmware image built for the real radio, and can run a firmware file of your own.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232f5266'/%3E%3Crect x='10' y='9' width='14' height='20' rx='3' fill='%231b1c1f'/%3E%3Crect x='12' y='12' width='10' height='8' fill='%23f2a900'/%3E%3Crect x='11' y='2' width='3' height='8' rx='1.5' fill='%231b1c1f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="bench">
+	<header>
+		<div>
+			<h1>Radio Twin</h1>
+			<p class="lede">A Baofeng DM-32UV that runs in this page. The firmware inside is the image built for the real radio, unchanged.</p>
+		</div>
+		<p id="clock">Starting the radio</p>
+	</header>
+	<p id="trouble" role="alert" hidden></p>
+
+	<section class="radio-wrap" aria-label="The radio">
+		<div class="radio" id="radio">
+			<div class="antenna"></div>
+			<span class="knob-name at-chan">Channel</span>
+			<div class="knob chan">
+				<button type="button" data-do="turn=-1" aria-label="Channel knob, one click back">&lsaquo;</button>
+				<button type="button" data-do="turn=1" aria-label="Channel knob, one click on">&rsaquo;</button>
+			</div>
+			<span class="knob-name at-power">Power</span>
+			<button type="button" class="knob power" id="power" aria-pressed="true">on</button>
+			<div class="side">
+				<button type="button" data-key="ptt">PTT</button>
+				<button type="button" data-key="sk1">SK1</button>
+				<button type="button" data-key="sk2">SK2</button>
+			</div>
+			<div class="shell">
+				<div class="brow"><div id="led" data-now="off" role="img" aria-label="Light: off"></div><div class="grille"></div></div>
+				<div class="screen" id="screen">
+					<canvas id="lcd" width="240" height="320" role="img" aria-label="The radio's display"></canvas>
+					<div class="off-note" id="off-note">The radio is off. Turn the power knob.</div>
+				</div>
+				<div class="nav">
+					<button type="button" class="key green" data-key="green">Menu</button>
+					<div class="four">
+						<button type="button" class="key" data-key="up" aria-label="Up">&#9650;</button>
+						<button type="button" class="key" data-key="down" aria-label="Down">&#9660;</button>
+						<button type="button" class="key" data-key="left">P1</button>
+						<button type="button" class="key" data-key="right">P2</button>
+					</div>
+					<button type="button" class="key red" data-key="red">Back</button>
+				</div>
+				<div class="pad">
+					<button type="button" class="key" data-key="1">1</button>
+					<button type="button" class="key" data-key="2">2<small>abc</small></button>
+					<button type="button" class="key" data-key="3">3<small>def</small></button>
+					<button type="button" class="key" data-key="4">4<small>ghi</small></button>
+					<button type="button" class="key" data-key="5">5<small>jkl</small></button>
+					<button type="button" class="key" data-key="6">6<small>mno</small></button>
+					<button type="button" class="key" data-key="7">7<small>pqrs</small></button>
+					<button type="button" class="key" data-key="8">8<small>tuv</small></button>
+					<button type="button" class="key" data-key="9">9<small>wxyz</small></button>
+					<button type="button" class="key" data-key="star" aria-label="Star">&#8727;</button>
+					<button type="button" class="key" data-key="0">0</button>
+					<button type="button" class="key" data-key="hash" aria-label="Hash">#</button>
+				</div>
+			</div>
+		</div>
+		<p class="hint">The green key opens the menu and confirms, the red key goes back. For the band scope, open the menu and choose
+			Tools, then Band scope.</p>
+		<p class="hint">On a keyboard: digits, <kbd>*</kbd> and <kbd>#</kbd>, the arrows, <kbd>Enter</kbd> for Menu,
+			<kbd>Esc</kbd> for Back, <kbd>[</kbd> and <kbd>]</kbd> for the channel knob. Hold <kbd>Space</kbd> for PTT.</p>
+	</section>
+
+	<section class="instruments" aria-label="The bench">
+		<article class="instrument" id="firmware">
+			<h2>Firmware</h2>
+			<dl>
+				<dt>Running</dt><dd id="fw-name">-</dd>
+				<dt>Source</dt><dd id="fw-source">-</dd>
+			</dl>
+			<div class="buttons">
+				<button type="button" class="main" id="fw-load">Load a file from this device</button>
+				<button type="button" class="plain" id="fw-restart">Restart the radio</button>
+				<button type="button" class="plain" id="fw-builtin" hidden>Back to the built-in firmware</button>
+			</div>
+			<input type="file" id="fw-file" accept=".bin,application/octet-stream" hidden>
+			<p class="says" id="fw-says" aria-live="polite">A file you load runs here, in your browser. Nothing is uploaded.</p>
+			<details>
+				<summary>Which files this twin takes</summary>
+				<p>This page tells three kinds of file apart by their size.</p>
+				<ul>
+					<li>An application image, as RadioFoundry's build writes one (<code>rfoundry_dm32.bin</code>): up to 999,424 bytes.</li>
+					<li>A backup of a radio's whole program memory: exactly 1,048,576 bytes. The twin then starts as a radio
+						does, through the chip's boot ROM and the radio's loader.</li>
+					<li>A backup of a radio's data memory, which holds the channels, the settings and the calibration: exactly
+						16,777,216 bytes. Without one, the twin starts with an invented calibration and nothing else.</li>
+				</ul>
+				<p>An update file in the vendor's packed format is not one of these.</p>
+			</details>
+			<div class="row">
+				<label for="rf">RF section</label>
+				<select id="rf">
+					<option value="newer">Newer: radios shipped with firmware 050</option>
+					<option value="classic">Classic: earlier radios</option>
+				</select>
+				<span></span>
+			</div>
+			<div class="row">
+				<span>Data memory</span>
+				<span id="data-says">Invented calibration, nothing else</span>
+				<button type="button" class="plain" id="data-save">Save a copy</button>
+			</div>
+			<p class="buttons" id="data-more" hidden>
+				<button type="button" class="plain" id="data-builtin">Forget this data memory</button>
+			</p>
+		</article>
+
+		<article class="instrument" id="air">
+			<h2>Signal at the antenna</h2>
+			<div class="row">
+				<label for="air-mhz">Frequency</label>
+				<input type="text" id="air-mhz" inputmode="decimal" value="145.600" aria-describedby="air-says">
+				<button type="button" class="plain" id="air-match">Use the radio's</button>
+			</div>
+			<div class="row">
+				<label for="air-dbm">Level</label>
+				<input type="range" id="air-dbm" min="-130" max="-40" step="1" value="-70">
+				<output id="air-dbm-out" for="air-dbm">-70 dBm</output>
+			</div>
+			<div class="row">
+				<label for="air-sound">Sound on it</label>
+				<select id="air-sound">
+					<option value="tone:1000:19660">1 kHz test tone</option>
+					<option value="tone:440:19660">440 Hz tone</option>
+					<option value="">None: a bare carrier</option>
+				</select>
+				<span></span>
+			</div>
+			<div class="row">
+				<label for="air-ctcss">CTCSS tone</label>
+				<select id="air-ctcss">
+					<option value="">None</option>
+					<option>67.0</option><option>77.0</option><option>88.5</option><option>100.0</option>
+					<option>123.0</option><option>131.8</option><option>146.2</option><option>167.9</option>
+				</select>
+				<span></span>
+			</div>
+			<button type="button" class="main" id="air-on" aria-pressed="true">Take it off the air</button>
+			<p class="says" id="air-says" aria-live="polite"></p>
+			<label class="check"><input type="checkbox" id="stations" checked> Six more stations between 144.9 and 146.1 MHz, for the band scope to find</label>
+		</article>
+
+		<article class="instrument" id="sound">
+			<h2>Speaker and microphone</h2>
+			<div class="row">
+				<span>Speaker</span>
+				<div class="meter" role="img" aria-label="Speaker level"><i id="spk-meter"></i></div>
+				<button type="button" class="plain" id="listen" aria-pressed="false">Listen</button>
+			</div>
+			<div class="row">
+				<label for="volume">Volume knob</label>
+				<input type="range" id="volume" min="0" max="100" step="1" value="100">
+				<output id="volume-out" for="volume">100 %</output>
+			</div>
+			<div class="row">
+				<label for="mic">Microphone</label>
+				<select id="mic">
+					<option value="off">Silence</option>
+					<option value="tone:1000:8000">A 1 kHz tone</option>
+					<option value="tone:400:8000">A 400 Hz tone</option>
+				</select>
+				<span></span>
+			</div>
+			<p class="says" id="spk-says"></p>
+		</article>
+
+		<article class="instrument" id="now">
+			<h2>The radio now</h2>
+			<dl>
+				<dt>Listens on</dt><dd id="now-rx">-</dd>
+				<dt>Sends</dt><dd id="now-tx">-</dd>
+				<dt>Light</dt><dd id="now-led">-</dd>
+				<dt>Speaker</dt><dd id="now-spk">-</dd>
+				<dt>Work done</dt><dd id="now-work">-</dd>
+				<dt>Started</dt><dd id="now-boot">-</dd>
+				<dt>RF section</dt><dd id="now-rf">-</dd>
+			</dl>
+			<p class="says">Nothing here reaches the air. When the twin sends, only this page knows.</p>
+		</article>
+
+		<article class="instrument" id="real">
+			<h2>On a real radio</h2>
+			<p>Not offered here yet. The built-in firmware passes every check on this twin, but has not run on a real radio so far.
+				An installer follows once that first install has worked.</p>
+			<p>The firmware this build is based on, <a href="https://radiofoundry.org" rel="noopener">RadioFoundry</a>, has its own
+				installer and its own list of supported radios.</p>
+		</article>
+
+		<article class="instrument" id="about">
+			<h2>What this is</h2>
+			<p>Radio Twin is a model of the DM-32UV's processor and chips, exact enough that the radio's real firmware runs on the
+				model without knowing. Firmware can be built, tried and checked on the twin before a radio is ever touched.</p>
+			<p>The <a href="https://github.com/tierralibre/radio-twin" rel="noopener">twin and this page</a> and the
+				<a href="https://github.com/tierralibre/radio-twin-firmware" rel="noopener">firmware</a> are open source under the MIT
+				license. The firmware is based on RadioFoundry. <a href="licenses.txt">License texts</a>.</p>
+			<p>Radio Twin is an independent project. Baofeng and RadioFoundry have no part in this page.</p>
+		</article>
+	</section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

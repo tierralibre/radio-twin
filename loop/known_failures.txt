@@ -1,0 +1,3 @@
+tests/hil/test_p25.py::test_p25_channel_switch
+tests/hil/test_split_duplex.py::test_split_align
+tests/hil/test_cps.py::test_cps_write_restore

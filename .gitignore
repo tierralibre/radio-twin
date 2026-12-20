@@ -1,0 +1,25 @@
+# Private: a radio's own memories (codeplug, calibration, the vendor's firmware). Never committed, never uploaded.
+backups/
+# Private: vendor manuals, drafts, and plans for one radio
+refs/
+upstream/
+INSTALL-PLAN.md
+ONBOARDING.md
+# Built or fetched, not source
+toolchains/
+.venv/
+twin/build/
+loop/build/
+web/dist/
+web/bench/
+__pycache__/
+*.pyc
+.DS_Store
+.wrangler/
+node_modules/
+# An agent's local settings; the skills link is kept
+.claude/*
+!.claude/skills
+# Their own repositories
+radiofoundry/
+ours/

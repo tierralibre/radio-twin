@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 The Radio Twin Authors -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DM-32UV twin</title>
+<style>
+:root {
+	--mat: #2f5266;
+	--mat-line: #3b6179;
+	--enamel: #edefea;
+	--enamel-edge: #c9cec6;
+	--ink: #14232b;
+	--ink-soft: #4a5a61;
+	--body: #1b1c1f;
+	--body-lit: #2b2d31;
+	--amber: #f2a900;
+	--led-green: #39d36b;
+	--led-red: #ff4a3d;
+	--face: "Avenir Next Condensed", "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--mat); }
+body {
+	margin: 0;
+	min-height: 100vh;
+	font: 17px/1.45 var(--face);
+	letter-spacing: 0.01em;
+	color: var(--enamel);
+	background:
+		linear-gradient(var(--mat-line) 1px, transparent 1px) 0 0 / 48px 48px,
+		linear-gradient(90deg, var(--mat-line) 1px, transparent 1px) 0 0 / 48px 48px,
+		var(--mat);
+}
+button, input, select { font: inherit; letter-spacing: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+
+.bench {
+	max-width: 1040px;
+	margin: 0 auto;
+	padding: 28px 24px 56px;
+	display: grid;
+	grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
+	gap: 20px 56px;
+	align-items: start;
+}
+.bench > header {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+}
+h1 { margin: 0; font-size: 1.9rem; font-weight: 600; line-height: 1.1; }
+#clock { margin: 0; font-variant-numeric: tabular-nums; }
+#trouble {
+	grid-column: 1 / -1;
+	margin: 0;
+	padding: 10px 14px;
+	background: var(--amber);
+	color: var(--ink);
+	border-radius: 4px;
+	font-weight: 600;
+}
+#trouble[hidden] { display: none; }
+
+/* ---- the radio ---- */
+.radio-wrap { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.radio { position: relative; width: 304px; margin: 96px 0 0 44px; }
+.antenna {
+	position: absolute; left: 34px; top: -96px; width: 26px; height: 98px;
+	background: linear-gradient(90deg, #101113, #2a2c30 45%, #101113);
+	border-radius: 12px 12px 3px 3px;
+}
+.knob {
+	position: absolute; top: -40px; height: 42px;
+	background: repeating-linear-gradient(90deg, #17181a 0 3px, #2c2e32 3px 6px);
+	border: 0; border-radius: 5px 5px 0 0; padding: 0;
+}
+.knob.chan { left: 150px; width: 54px; display: flex; }
+.knob.chan button {
+	flex: 1; border: 0; padding: 0 0 4px; background: transparent; color: #f1f3f4; font-size: 1.7rem; line-height: 1; cursor: pointer;
+}
+.knob.chan button:active { background: #ffffff22; }
+.knob.power { left: 226px; width: 54px; color: #cfd3d6; font-size: 0.86rem; cursor: pointer; }
+.knob.power[aria-pressed="true"] { box-shadow: inset 0 -5px 0 var(--amber); }
+.knob-name {
+	position: absolute; top: -66px; width: 90px; margin-left: -18px; text-align: center; font-size: 0.86rem; color: #d7e0e4;
+}
+.side { position: absolute; left: -32px; top: 74px; width: 32px; display: flex; flex-direction: column; gap: 10px; }
+.side button {
+	border: 0; padding: 0; cursor: pointer; background: linear-gradient(90deg, #0e0f10, #26282b);
+	color: #cfd3d6; border-radius: 9px 0 0 9px; font-size: 0.74rem; writing-mode: vertical-rl; text-orientation: mixed;
+	touch-action: none; user-select: none;
+}
+.side button[data-key="ptt"] { height: 108px; }
+.side button[data-key="sk1"], .side button[data-key="sk2"] { height: 46px; }
+.side button.down { background: var(--amber); color: var(--ink); }
+.shell {
+	background: linear-gradient(180deg, var(--body-lit), var(--body) 18%, #131416);
+	border-radius: 22px 22px 34px 34px;
+	padding: 18px 18px 26px;
+	box-shadow: 0 0 0 1px #000, 0 22px 30px -18px #0a1a22;
+}
+.brow { display: flex; align-items: center; gap: 12px; height: 30px; margin-bottom: 10px; }
+#led {
+	width: 15px; height: 15px; border-radius: 50%;
+	background: #3a3d41; box-shadow: inset 0 0 0 2px #0b0c0d;
+}
+#led[data-now="green"] { background: var(--led-green); box-shadow: inset 0 0 0 2px #0b0c0d, 0 0 14px var(--led-green); }
+#led[data-now="red"] { background: var(--led-red); box-shadow: inset 0 0 0 2px #0b0c0d, 0 0 14px var(--led-red); }
+#led[data-now="yellow"] { background: #ffd23d; box-shadow: inset 0 0 0 2px #0b0c0d, 0 0 14px #ffd23d; }
+.grille {
+	flex: 1; height: 22px; border-radius: 4px;
+	background: repeating-linear-gradient(90deg, #0b0c0d 0 4px, transparent 4px 9px);
+}
+.screen {
+	position: relative; padding: 9px 14px 11px; background: #050506; border-radius: 9px;
+	display: flex; justify-content: center;
+}
+#lcd { display: block; width: 240px; height: 320px; image-rendering: pixelated; background: #000; }
+#lcd.dim { filter: brightness(0.34); }
+#lcd.dark { visibility: hidden; }
+.off-note {
+	position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center;
+	color: #8d979c; padding: 0 44px;
+}
+.screen.off .off-note { display: flex; }
+.nav { display: grid; grid-template-columns: 1fr 96px 1fr; gap: 10px; align-items: center; margin: 16px 0 12px; }
+.four { display: grid; grid-template: 30px 30px / 1fr 1fr; gap: 4px; }
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; }
+.key {
+	height: 38px; border: 0; border-radius: 9px; cursor: pointer;
+	background: linear-gradient(180deg, #3a3d42, #26282c);
+	color: #eef1f2; font-size: 1.12rem; font-weight: 600;
+	box-shadow: 0 2px 0 #050506; touch-action: none; user-select: none;
+}
+.key small { font-size: 0.74rem; font-weight: 400; color: #aab3b8; margin-left: 5px; }
+.four .key { height: 30px; font-size: 0.9rem; border-radius: 6px; }
+.key.green { background: linear-gradient(180deg, #2f8f55, #1f6a3d); }
+.key.red { background: linear-gradient(180deg, #b8463d, #8d2f28); }
+.key.down, .key:active { transform: translateY(2px); box-shadow: 0 0 0 #050506; filter: brightness(1.25); }
+.lit .pad .key, .lit .nav .key { text-shadow: 0 0 8px #ffffffaa; }
+.hint { margin: 0; max-width: 348px; font-size: 0.92rem; color: #d3dee3; }
+kbd {
+	font: inherit; font-size: 0.86rem; padding: 0 5px; border: 1px solid #ffffff55; border-radius: 4px; white-space: nowrap;
+}
+
+/* ---- the instruments beside it ---- */
+.instruments { display: grid; gap: 18px; }
+.instrument {
+	background: var(--enamel); color: var(--ink);
+	border: 1px solid var(--enamel-edge); border-radius: 5px;
+	padding: 16px 20px 18px;
+}
+h2 { margin: 0 0 10px; font-size: 1.22rem; font-weight: 600; line-height: 1.2; }
+.row { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 10px; align-items: center; margin: 8px 0; }
+.row > label, .row > span:first-child { color: var(--ink-soft); }
+.row output { font-variant-numeric: tabular-nums; min-width: 78px; text-align: right; }
+input[type="text"], select {
+	width: 100%; height: 36px; padding: 0 10px; background: #fff; color: var(--ink);
+	border: 1px solid #9aa39d; border-radius: 4px; font-variant-numeric: tabular-nums;
+}
+input[type="range"] { width: 100%; accent-color: var(--ink); }
+.plain {
+	height: 36px; padding: 0 12px; background: transparent; color: var(--ink);
+	border: 1px solid var(--ink); border-radius: 4px; cursor: pointer; white-space: nowrap;
+}
+.main {
+	height: 42px; padding: 0 18px; margin-top: 8px; background: var(--ink); color: var(--enamel);
+	border: 0; border-radius: 4px; cursor: pointer; font-weight: 600;
+}
+.main[aria-pressed="true"] { background: var(--amber); color: var(--ink); }
+.says { margin: 12px 0 0; min-height: 1.45em; }
+.meter { height: 8px; background: #d5d9d2; border-radius: 4px; overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--ink); }
+dl { margin: 0; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 6px 10px; }
+dt { color: var(--ink-soft); }
+dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+code { font: inherit; background: #dfe3dc; padding: 1px 5px; border-radius: 3px; }
+
+@media (max-width: 860px) {
+	.bench { grid-template-columns: minmax(0, 1fr); padding: 20px 14px 40px; }
+	.radio { margin-left: 32px; }
+}
+</style>
+</head>
+<body>
+<main class="bench">
+	<header>
+		<h1>DM-32UV twin</h1>
+		<p id="clock">Connecting to the twin</p>
+	</header>
+	<p id="trouble" role="alert" hidden></p>
+
+	<section class="radio-wrap" aria-label="The radio">
+		<div class="radio" id="radio">
+			<div class="antenna"></div>
+			<span class="knob-name" style="left: 150px">Channel</span>
+			<div class="knob chan">
+				<button type="button" data-do="turn=-1" aria-label="Channel knob, one click back">&lsaquo;</button>
+				<button type="button" data-do="turn=1" aria-label="Channel knob, one click on">&rsaquo;</button>
+			</div>
+			<span class="knob-name" style="left: 226px">Power</span>
+			<button type="button" class="knob power" id="power" aria-pressed="true">on</button>
+			<div class="side">
+				<button type="button" data-key="ptt">PTT</button>
+				<button type="button" data-key="sk1">SK1</button>
+				<button type="button" data-key="sk2">SK2</button>
+			</div>
+			<div class="shell">
+				<div class="brow"><div id="led" data-now="off" role="img" aria-label="Light: off"></div><div class="grille"></div></div>
+				<div class="screen" id="screen">
+					<canvas id="lcd" width="240" height="320" role="img" aria-label="The radio's display"></canvas>
+					<div class="off-note">The radio is off. Turn the power knob.</div>
+				</div>
+				<div class="nav">
+					<button type="button" class="key green" data-key="green">Menu</button>
+					<div class="four">
+						<button type="button" class="key" data-key="up" aria-label="Up">&#9650;</button>
+						<button type="button" class="key" data-key="down" aria-label="Down">&#9660;</button>
+						<button type="button" class="key" data-key="left">P1</button>
+						<button type="button" class="key" data-key="right">P2</button>
+					</div>
+					<button type="button" class="key red" data-key="red">Back</button>
+				</div>
+				<div class="pad">
+					<button type="button" class="key" data-key="1">1</button>
+					<button type="button" class="key" data-key="2">2<small>abc</small></button>
+					<button type="button" class="key" data-key="3">3<small>def</small></button>
+					<button type="button" class="key" data-key="4">4<small>ghi</small></button>
+					<button type="button" class="key" data-key="5">5<small>jkl</small></button>
+					<button type="button" class="key" data-key="6">6<small>mno</small></button>
+					<button type="button" class="key" data-key="7">7<small>pqrs</small></button>
+					<button type="button" class="key" data-key="8">8<small>tuv</small></button>
+					<button type="button" class="key" data-key="9">9<small>wxyz</small></button>
+					<button type="button" class="key" data-key="star" aria-label="Star">&#8727;</button>
+					<button type="button" class="key" data-key="0">0</button>
+					<button type="button" class="key" data-key="hash" aria-label="Hash">#</button>
+				</div>
+			</div>
+		</div>
+		<p class="hint">On the keyboard: digits, <kbd>*</kbd> and <kbd>#</kbd>, the arrows, <kbd>Enter</kbd> for Menu,
+			<kbd>Esc</kbd> for Back, <kbd>[</kbd> and <kbd>]</kbd> for the channel knob. Hold <kbd>Space</kbd> for PTT.</p>
+	</section>
+
+	<section class="instruments" aria-label="The bench">
+		<article class="instrument" id="air">
+			<h2>Signal at the antenna</h2>
+			<div class="row">
+				<label for="air-mhz">Frequency</label>
+				<input type="text" id="air-mhz" inputmode="decimal" value="145.500" aria-describedby="air-says">
+				<button type="button" class="plain" id="air-match">Use the radio's</button>
+			</div>
+			<div class="row">
+				<label for="air-dbm">Level</label>
+				<input type="range" id="air-dbm" min="-130" max="-40" step="1" value="-100">
+				<output id="air-dbm-out" for="air-dbm">-100 dBm</output>
+			</div>
+			<div class="row">
+				<label for="air-sound">Sound on it</label>
+				<select id="air-sound">
+					<option value="tone:1000:19660">1 kHz test tone</option>
+					<option value="tone:440:19660">440 Hz tone</option>
+					<option value="">None: a bare carrier</option>
+				</select>
+				<span></span>
+			</div>
+			<div class="row">
+				<label for="air-ctcss">CTCSS tone</label>
+				<select id="air-ctcss">
+					<option value="">None</option>
+					<option>67.0</option><option>77.0</option><option>88.5</option><option>100.0</option>
+					<option>123.0</option><option>131.8</option><option>146.2</option><option>167.9</option>
+				</select>
+				<span></span>
+			</div>
+			<button type="button" class="main" id="air-on" aria-pressed="false">Put it on the air</button>
+			<p class="says" id="air-says" aria-live="polite">Nothing is on the air.</p>
+		</article>
+
+		<article class="instrument" id="sound">
+			<h2>Speaker and microphone</h2>
+			<div class="row">
+				<span>Speaker</span>
+				<div class="meter" role="img" aria-label="Speaker level"><i id="spk-meter"></i></div>
+				<button type="button" class="plain" id="listen" aria-pressed="false">Listen</button>
+			</div>
+			<div class="row">
+				<label for="volume">Volume knob</label>
+				<input type="range" id="volume" min="0" max="100" step="1" value="100">
+				<output id="volume-out" for="volume">100 %</output>
+			</div>
+			<div class="row">
+				<label for="mic">Microphone</label>
+				<select id="mic">
+					<option value="off">Silence</option>
+					<option value="tone:1000:8000">A 1 kHz tone</option>
+					<option value="tone:400:8000">A 400 Hz tone</option>
+				</select>
+				<span></span>
+			</div>
+			<p class="says" id="spk-says"></p>
+		</article>
+
+		<article class="instrument" id="now">
+			<h2>The radio now</h2>
+			<dl>
+				<dt>Listens on</dt><dd id="now-rx">-</dd>
+				<dt>Sends</dt><dd id="now-tx">-</dd>
+				<dt>Light</dt><dd id="now-led">-</dd>
+				<dt>Speaker</dt><dd id="now-spk">-</dd>
+				<dt>Cable</dt><dd>RadioFoundry's tools reach this twin at <code id="now-cable">-</code></dd>
+			</dl>
+		</article>
+	</section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const RATE = 8000;
+let state = null, frame = -1, lastShot = 0, failing = 0;
+
+async function act(action) {
+	try {
+		const r = await fetch("/do", {
+			method: "POST",
+			headers: { "Content-Type": "application/json", "X-Twin-Panel": "1" },
+			body: JSON.stringify({ action }),
+		});
+		return r.ok;
+	} catch (e) {
+		return false;
+	}
+}
+
+// ---- keys: down while held, on the page and on the keyboard ----
+const held = new Set();
+function keyDown(name) {
+	if (held.has(name)) return;
+	held.add(name);
+	document.querySelectorAll('[data-key="' + name + '"]').forEach((b) => b.classList.add("down"));
+	act("press=" + name);
+}
+function keyUp(name) {
+	if (!held.delete(name)) return;
+	document.querySelectorAll('[data-key="' + name + '"]').forEach((b) => b.classList.remove("down"));
+	act("release=" + name);
+}
+document.querySelectorAll("[data-key]").forEach((b) => {
+	const name = b.dataset.key;
+	b.addEventListener("pointerdown", (e) => { b.setPointerCapture(e.pointerId); keyDown(name); });
+	b.addEventListener("pointerup", () => keyUp(name));
+	b.addEventListener("pointercancel", () => keyUp(name));
+	// With the focus on a drawn key, Enter presses that key. Space stays PTT wherever the focus is on the radio.
+	b.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); if (!e.repeat) keyDown(name); } });
+	b.addEventListener("keyup", (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); keyUp(name); } });
+});
+document.querySelectorAll("[data-do]").forEach((b) => b.addEventListener("click", () => act(b.dataset.do)));
+const KEYBOARD = {
+	"*": "star", "#": "hash", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+	Enter: "green", Escape: "red", " ": "ptt",
+};
+// A key stroke that belongs to a field, or that works one of the bench's own buttons, is not the radio's.
+function typing(e) {
+	const t = e.target;
+	if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement) return true;
+	return t instanceof HTMLButtonElement && !t.dataset.key && (e.key === " " || e.key === "Enter");
+}
+window.addEventListener("keydown", (e) => {
+	if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+	if (e.key === "[" || e.key === "]") { act("turn=" + (e.key === "[" ? -1 : 1)); return; }
+	const name = /^[0-9]$/.test(e.key) ? e.key : KEYBOARD[e.key];
+	if (!name) return;
+	e.preventDefault();
+	if (!e.repeat) keyDown(name);
+});
+window.addEventListener("keyup", (e) => {
+	const name = /^[0-9]$/.test(e.key) ? e.key : KEYBOARD[e.key];
+	if (name) keyUp(name);
+});
+window.addEventListener("blur", () => [...held].forEach(keyUp));
+
+$("power").addEventListener("click", () => act("knob=" + (state && state.power.knob === "on" ? "off" : "on")));
+
+// ---- the signal at the antenna ----
+let onAir = false, adopted = false;
+function airSpec() {
+	const mhz = parseFloat($("air-mhz").value.replace(",", "."));
+	if (!(mhz >= 1 && mhz <= 2000)) return null;
+	let spec = Math.round(mhz * 1e6) + "," + $("air-dbm").value;
+	if ($("air-sound").value) spec += "," + $("air-sound").value;
+	if ($("air-ctcss").value) spec += ",ctcss:" + $("air-ctcss").value;
+	return spec;
+}
+async function airSend() {
+	if (!onAir) return act("air=off");
+	const spec = airSpec();
+	if (!spec) { $("air-says").textContent = "Give the frequency in MHz, for example 145.500."; return false; }
+	return act("air=" + spec);
+}
+$("air-on").addEventListener("click", async () => {
+	onAir = !onAir;
+	if (!(await airSend())) onAir = false;
+	$("air-on").setAttribute("aria-pressed", onAir);
+	$("air-on").textContent = onAir ? "Take it off the air" : "Put it on the air";
+});
+$("air-dbm").addEventListener("input", () => { $("air-dbm-out").textContent = $("air-dbm").value + " dBm"; });
+["air-mhz", "air-dbm", "air-sound", "air-ctcss"].forEach((id) => $(id).addEventListener("change", () => { if (onAir) airSend(); }));
+$("air-match").addEventListener("click", () => {
+	if (!state || !state.receiver.hz) return;
+	$("air-mhz").value = (state.receiver.hz / 1e6).toFixed(4);
+	if (onAir) airSend();
+});
+
+// ---- speaker and microphone ----
+$("volume").addEventListener("input", () => { $("volume-out").textContent = $("volume").value + " %"; });
+$("volume").addEventListener("change", () => act("volume=" + $("volume").value));
+$("mic").addEventListener("change", () => act("mic=" + $("mic").value));
+
+let audio = null, playAt = 0, nextSample = 0, listening = false, pulling = false, lastPeak = 0, played = 0;
+$("listen").addEventListener("click", () => {
+	listening = !listening;
+	if (listening && !audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+	if (audio) listening ? audio.resume() : audio.suspend();
+	nextSample = 0;
+	$("listen").setAttribute("aria-pressed", listening);
+	$("listen").textContent = listening ? "Stop listening" : "Listen";
+});
+async function pullAudio() {
+	if (!listening || pulling) return;
+	pulling = true;
+	try {
+		const r = await fetch("/audio?from=" + nextSample);
+		if (r.ok) {
+			const first = parseInt(r.headers.get("X-First-Sample"), 10);
+			const pcm = new Int16Array(await r.arrayBuffer());
+			nextSample = first + pcm.length;
+			if (pcm.length) {
+				const buf = audio.createBuffer(1, pcm.length, RATE);
+				const out = buf.getChannelData(0);
+				let peak = 0;
+				for (let i = 0; i < pcm.length; i++) { out[i] = pcm[i] / 32768; peak = Math.max(peak, Math.abs(pcm[i])); }
+				const src = audio.createBufferSource();
+				src.buffer = buf;
+				src.connect(audio.destination);
+				if (playAt < audio.currentTime + 0.05) playAt = audio.currentTime + 0.2;    // new, or fell behind
+				src.start(playAt);
+				playAt += pcm.length / RATE;
+				lastPeak = peak;
+				played += pcm.length;
+				$("spk-meter").style.width = Math.min(100, Math.round(100 * Math.sqrt(peak / 32768))) + "%";
+			}
+		}
+	} catch (e) { /* the state poll reports a twin that is gone */ }
+	pulling = false;
+}
+setInterval(pullAudio, 150);
+
+// ---- what the twin shows ----
+const lcd = $("lcd").getContext("2d");
+async function drawScreen() {
+	try {
+		const r = await fetch("/screen.png");
+		if (!r.ok) return;
+		const img = await createImageBitmap(await r.blob());
+		lcd.drawImage(img, 0, 0);
+	} catch (e) { /* as above */ }
+}
+function mhz(hz) { return (hz / 1e6).toFixed(4) + " MHz"; }
+function clock(s) {
+	const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = Math.floor(s) % 60;
+	return (h ? h + ":" : "") + String(m).padStart(h ? 2 : 1, "0") + ":" + String(sec).padStart(2, "0");
+}
+const AMPLIFIER = { vhf: "VHF", uhf: "UHF", both: "VHF and UHF" };
+const NEVER = {
+	amplifier_without_carrier: "drove an amplifier with no carrier", wrong_band: "drove the other band's amplifier",
+	out_of_band: "sent outside the bands", receive_amplifier_on: "left a receive amplifier on while sending",
+	rf_chip_tone_on_top: "left the RF chip's own tone on",
+};
+function show(s) {
+	const on = s.power.on;
+	$("clock").textContent = s.stopped ? "The twin has stopped" : "Running, " + clock(s.seconds) + " on its own clock";
+	$("power").setAttribute("aria-pressed", s.power.knob === "on");
+	$("power").textContent = s.power.knob === "on" ? "on" : "off";
+	$("led").dataset.now = s.led;
+	$("led").setAttribute("aria-label", "Light: " + s.led);
+	$("radio").classList.toggle("lit", !!s.key_backlight);
+	$("screen").classList.toggle("off", !on);
+	$("lcd").classList.toggle("dark", !on || !s.display.on);
+	$("lcd").classList.toggle("dim", on && !s.display.backlight);
+	const now = Date.now();
+	if (on && (s.display.frame !== frame || now - lastShot > 2000)) { frame = s.display.frame; lastShot = now; drawScreen(); }
+
+	const rx = s.receiver;
+	$("now-rx").textContent = !on ? "nothing: it is off" :
+		rx.state === "0xbff1" ? mhz(rx.hz) + (rx.locked ? "" : ", not locked yet") :
+		rx.state === "0xc1fe" ? "nothing: it is transmitting on " + mhz(rx.hz) : "nothing: its receiver is asleep";
+	const tx = s.tx;
+	$("now-tx").textContent = !on ? "nothing: it is off" :
+		tx.on_air ? mhz(tx.hz) + " through its " + (AMPLIFIER[tx.amplifier] || tx.amplifier) + " amplifier, at drive " + tx.drive + " of 4095" +
+			(tx.ctcss_hz ? ", with CTCSS " + tx.ctcss_hz.toFixed(1) + " Hz" : "") :
+		tx.amplifier !== "off" ? "no carrier, yet an amplifier is driven" :
+		tx.keyups ? "nothing now. " + tx.keyups + (tx.keyups === 1 ? " over" : " overs") + " so far, the last " + (tx.last_ms / 1000).toFixed(1) + " s long" :
+		"nothing yet";
+	$("now-led").textContent = { off: "off", green: "green: it receives", red: "red: it transmits", yellow: "yellow" }[s.led] || s.led;
+	$("now-spk").textContent = !s.speaker.amp ? "silent: its amplifier is off" :
+		s.speaker.source === "rf chip" ? "plays what the receiver hears" : "plays the radio's own sounds";
+	$("now-cable").textContent = s.cable;
+	$("spk-says").textContent = listening || !s.speaker.amp ? "" : "The radio is playing something. Press Listen to hear it.";
+	if (!listening) $("spk-meter").style.width = "0";
+
+	const a = s.air;
+	if (!onAir && a.carrier && !adopted) {      // a carrier that was there before this page: show it as it is
+		onAir = true;
+		$("air-mhz").value = (a.hz / 1e6).toFixed(4);
+		$("air-dbm").value = a.dbm;
+		$("air-dbm-out").textContent = a.dbm + " dBm";
+		$("air-on").setAttribute("aria-pressed", true);
+		$("air-on").textContent = "Take it off the air";
+	}
+	adopted = true;
+	if (onAir && !a.carrier) { onAir = false; $("air-on").setAttribute("aria-pressed", false); $("air-on").textContent = "Put it on the air"; }
+	$("air-says").textContent = !a.carrier ? "Nothing is on the air." :
+		a.heard ? "The radio hears it, at " + a.sinad_db + " dB SINAD." + (s.speaker.amp && s.speaker.source === "rf chip" ? " Its squelch is open." : " Its squelch stays shut.") :
+		!on ? "On the air, but the radio is off." :
+		"On the air at " + mhz(a.hz) + ". The radio does not hear it: it listens on " + mhz(rx.hz) + ".";
+
+	const t = s.trouble;
+	const never = Object.keys(NEVER).filter(k => tx.never[k]);
+	const bad = t.exceptions || t.unmapped || never.length;
+	$("trouble").hidden = !bad;
+	if (bad) $("trouble").textContent =
+		(t.exceptions || t.unmapped ? "The firmware did something a radio would not take: " + t.exceptions + " CPU exceptions, " +
+			t.unmapped + " accesses to addresses where nothing answers. " : "") +
+		(never.length ? "While transmitting, the firmware " + never.map(k => NEVER[k]).join(", ") + ": a radio must never do that. " : "") +
+		"The twin's report has the details.";
+}
+async function poll() {
+	try {
+		const r = await fetch("/state");
+		if (!r.ok) throw new Error("no state");
+		state = await r.json();
+		failing = 0;
+		show(state);
+	} catch (e) {
+		if (++failing >= 3) {
+			$("clock").textContent = "No answer from the twin";
+			$("trouble").hidden = false;
+			$("trouble").textContent = "The twin does not answer. Start it again with tools/panel.py, then reload this page.";
+		}
+	}
+	setTimeout(poll, 100);
+}
+poll();
+</script>
+</body>
+</html>
